@@ -14,7 +14,7 @@ import {
 import type { Book, BookID, Filter, OrderId, ShelfId } from "./types";
 
 const config = new Configuration({
-  basePath: "http://localhost:8080",
+  basePath: window.location.origin,
 });
 const booksApi = new BooksApi(config);
 const warehouseApi = new WarehouseApi(config);

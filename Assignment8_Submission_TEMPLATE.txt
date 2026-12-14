@@ -1,0 +1,3 @@
+Repository: https://github.com/SilviaScalambra-McMaster/bvd-103-assignment-5
+Release tag: assignment-8
+Release URL: https://github.com/SilviaScalambra-McMaster/bvd-103-assignment-5/releases/tag/assignment-8

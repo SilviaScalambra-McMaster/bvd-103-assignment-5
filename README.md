@@ -1,72 +1,63 @@
-# McMasterful Books — BDV 103 Assignment 7
+# McMasterful Books — BDV 103 Assignment 8
 
-This version separates the original application into three bounded services and adds RabbitMQ event messaging.
+This project builds on the Assignment 7 microservices and packages the services as Docker images.
 
-## Services
+## Services and images
 
-- `services/catalogue` — owns catalogue books and cached total stock.
-- `services/warehouse` — owns shelf inventory and a local cache of book metadata.
-- `services/orders` — owns orders and a local cache of valid book IDs.
-- `services/swagger` — hosts the combined OpenAPI documentation.
-- `packages/messaging` — small shared event-bus client and event contracts.
+| Service | Dockerfile | Published image |
+| --- | --- | --- |
+| Catalogue API | `services/catalogue/Dockerfile` | `ghcr.io/silviascalambra-mcmaster/bvd-103-assignment-5/catalogue` |
+| Warehouse API | `services/warehouse/Dockerfile` | `ghcr.io/silviascalambra-mcmaster/bvd-103-assignment-5/warehouse` |
+| Orders API | `services/orders/Dockerfile` | `ghcr.io/silviascalambra-mcmaster/bvd-103-assignment-5/orders` |
+| Swagger docs | `services/swagger/Dockerfile` | `ghcr.io/silviascalambra-mcmaster/bvd-103-assignment-5/swagger` |
+| McMasterful Books UI + adapter | `frontend/Dockerfile` | `ghcr.io/silviascalambra-mcmaster/bvd-103-assignment-5/frontend` |
 
-No service reads another service's MongoDB database. Runtime changes are propagated through RabbitMQ events.
+The frontend Dockerfile extends the course-provided public McMasterful Books image and adds this repository's `adapter/` directory. Nginx routes `/` to the UI and routes `/books`, `/warehouse`, `/orders`, and `/docs` to their corresponding services.
 
-## Run locally with Docker
+## Build and run locally
 
-Prerequisites: Docker Desktop.
+Prerequisites: Docker Desktop with Docker Compose.
 
 ```bash
-npm install
-npm run generate
 docker compose up --build
 ```
 
-The external API is available through Nginx at:
+Open `http://localhost:8080` for the website and `http://localhost:8080/docs` for Swagger. RabbitMQ management is available at `http://localhost:15672`.
 
-- `http://localhost:8080/books`
-- `http://localhost:8080/warehouse/shelves`
-- `http://localhost:8080/orders`
-- `http://localhost:8080/docs`
+The adapter uses `window.location.origin` so browser requests use the same host and port as the website instead of a hard-coded localhost address.
 
-RabbitMQ management UI is available at `http://localhost:15672`.
+## Publish images
 
-## Event flow
+The GitHub Actions workflow `.github/workflows/publish-images.yml` builds and publishes all five images to GitHub Container Registry on every branch push and on pushes of tags matching `assignment-8*`. It uses the repository's `GITHUB_TOKEN` with `packages: write`; no personal access token is required.
 
-Catalogue publishes:
+Each image receives branch/tag metadata and a commit-SHA tag. When the `assignment-8` tag is pushed, the images receive the matching `assignment-8` tag.
 
-- `BookAdded`
-- `BookUpdated`
-- `BookDeleted`
+## Run the published production images
 
-Warehouse publishes:
+After the workflow has successfully published the images, copy `.env.example` to `.env` and set `IMAGE_TAG` to the tag you want to run (for example `assignment-8`).
 
-- `BookStockChanged`
+```bash
+docker compose -f production.docker-compose.yaml pull
+docker compose -f production.docker-compose.yaml up -d
+```
 
-Orders publishes:
+Then open `http://localhost:8080`. To stop:
 
-- `OrderPlaced`
-- `OrderFulfillmentRequested`
+```bash
+docker compose -f production.docker-compose.yaml down
+```
 
-Warehouse consumes book events to maintain its local book cache and consumes fulfillment requests. It publishes either `OrderFulfillmentCompleted` or `OrderFulfillmentFailed`.
+## Environment configuration
 
-Orders consumes book events to maintain its valid-book cache and consumes fulfillment results.
+The API containers read connection settings from environment variables:
+- `MONGO_URI` — service-specific MongoDB connection string.
+- `RABBITMQ_URL` — RabbitMQ connection string.
+- `CATALOGUE_URL` — catalogue API URL used for the permitted startup synchronization.
+- `PORT` — service listening port.
 
-Catalogue consumes `BookStockChanged` and updates its local `stockTotal`.
+The Compose files supply container-network values. Do not use `localhost` for service-to-service container connections.
 
-For initial synchronization, warehouse and orders may read the catalogue API once when starting. After startup, changes are synchronized by events rather than service-to-service calls.
-
-## OpenAPI generation
-
-Each API has its own `tsoa.json` and generates its own `build/swagger.json` and `build/routes.ts`.
-
-The root `npm run generate` command generates all three API specs and combines their paths and schemas into:
-
-`services/swagger/build/swagger.json`
-
-The Swagger service serves that combined document.
-
-## Verification
+## Quality checks
 
 ```bash
 npm install
@@ -76,24 +67,14 @@ npm run lint
 npm run format:check
 ```
 
-Then:
+## Submission checklist
 
-```bash
-docker compose up --build
-```
+1. Push the completed project to the existing GitHub repository.
+2. Confirm the `Build and publish Docker images` workflow succeeds.
+3. Confirm all five images are visible in GitHub Packages.
+4. Pull and run the production Compose file using the published `assignment-8` images.
+5. Test the website, `/books`, `/warehouse`, `/orders`, and `/docs`.
+6. Create a GitHub release with tag `assignment-8`.
+7. Put the repository URL and release URL in one `.txt` file and submit that single file to Avenue to Learn.
 
-Test the external API through Nginx, not the individual containers.
-
-## GitHub submission
-
-The assignment requires a GitHub release tagged `assignment-7`. Then create one `.txt` file containing the repository URL and the release tag or release URL.
-
-Example:
-
-```text
-Repository: https://github.com/YOUR-USERNAME/YOUR-REPOSITORY
-Release tag: assignment-7
-Release URL: https://github.com/YOUR-USERNAME/YOUR-REPOSITORY/releases/tag/assignment-7
-```
-
-Submit that single `.txt` file to Avenue to Learn. Keep a copy of the project and the submission receipt.
+The production Compose file uses the lowercase GitHub Container Registry namespace matching the existing repository. If the GitHub repository owner or repository name changes, update the image names in both the workflow and production Compose file.

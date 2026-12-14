@@ -49,8 +49,8 @@ services:
       dockerfile: services/catalogue/Dockerfile
     environment:
       PORT: 3000
-      MONGO_URI: mongodb://catalogue-mongo:27017
-      RABBITMQ_URL: amqp://rabbitmq
+      MONGO_URI: ${CATALOGUE_MONGO_URI:-mongodb://catalogue-mongo:27017}
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://rabbitmq}
     depends_on:
       catalogue-mongo:
         condition: service_healthy
@@ -63,9 +63,9 @@ services:
       dockerfile: services/warehouse/Dockerfile
     environment:
       PORT: 3000
-      MONGO_URI: mongodb://warehouse-mongo:27017
-      RABBITMQ_URL: amqp://rabbitmq
-      CATALOGUE_URL: http://catalogue:3000
+      MONGO_URI: ${WAREHOUSE_MONGO_URI:-mongodb://warehouse-mongo:27017}
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://rabbitmq}
+      CATALOGUE_URL: ${CATALOGUE_URL:-http://catalogue:3000}
     depends_on:
       warehouse-mongo:
         condition: service_healthy
@@ -80,9 +80,9 @@ services:
       dockerfile: services/orders/Dockerfile
     environment:
       PORT: 3000
-      MONGO_URI: mongodb://orders-mongo:27017
-      RABBITMQ_URL: amqp://rabbitmq
-      CATALOGUE_URL: http://catalogue:3000
+      MONGO_URI: ${ORDERS_MONGO_URI:-mongodb://orders-mongo:27017}
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://rabbitmq}
+      CATALOGUE_URL: ${CATALOGUE_URL:-http://catalogue:3000}
     depends_on:
       orders-mongo:
         condition: service_healthy
@@ -102,6 +102,12 @@ services:
       - warehouse
       - orders
 
+  front-end:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+
   nginx:
     image: nginx:1.27-alpine
     restart: unless-stopped
@@ -114,6 +120,7 @@ services:
       - warehouse
       - orders
       - swagger
+      - front-end
 
 volumes:
   catalogue-data:
